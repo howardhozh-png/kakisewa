@@ -1126,9 +1126,12 @@ export function OutreachTable({ leads, declinedLeads = [], deletedLeads = [], wa
         .sort((a, b) => {
           const ta = a.last_outreach_at ?? a.intake_sent_at ?? "";
           const tb = b.last_outreach_at ?? b.intake_sent_at ?? "";
-          if (!ta && !tb) return 0;
-          if (!ta) return 1;
-          if (!tb) return -1;
+          // Never-contacted leads (new adds, fresh imports) float above contacted
+          // ones, newest-added first among themselves — otherwise a lead you just
+          // created sinks below every lead ever contacted, no matter how long ago.
+          if (!ta && !tb) return b.created_at.localeCompare(a.created_at);
+          if (!ta) return -1;
+          if (!tb) return 1;
           return tb.localeCompare(ta);
         });
 
