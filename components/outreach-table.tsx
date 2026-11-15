@@ -99,6 +99,31 @@ function getProtectingList(lead: OwnerLead): string | null {
   return null;
 }
 
+type SortCol = "owner" | "property" | "pipeline" | "status" | "added" | "last_sent";
+const STATUS_RANK: Record<ContactStatus, number> = { unsent: 0, contacted: 1, listed: 2, rented: 3, declined: 4 };
+// Date columns default to newest-first (desc); text/categorical columns default A→Z (asc).
+const SORT_DEFAULT_DIR: Record<SortCol, "asc" | "desc"> = { owner: "asc", property: "asc", pipeline: "asc", status: "asc", added: "desc", last_sent: "desc" };
+
+function sortValue(lead: OwnerLead, col: SortCol): string | number {
+  switch (col) {
+    case "owner":     return (lead.owner_name ?? "").toLowerCase();
+    case "property":  return (lead.property_name ?? "").toLowerCase();
+    case "pipeline":  return getPipelineTab(lead).label.toLowerCase();
+    case "status":    return STATUS_RANK[getStatus(lead)];
+    case "added":     return lead.created_at ?? "";
+    case "last_sent": return lead.last_outreach_at ?? lead.intake_sent_at ?? "";
+  }
+}
+
+function SortIcon({ active, dir }: { active: boolean; dir: "asc" | "desc" }) {
+  return (
+    <svg viewBox="0 0 10 14" width={8} height={11} fill="currentColor" aria-hidden="true" style={{ opacity: active ? 1 : 0.25, flexShrink: 0 }}>
+      <path d="M5 0l3.5 4.5h-7L5 0z" opacity={!active || dir === "asc" ? 1 : 0.3} />
+      <path d="M5 14l-3.5-4.5h7L5 14z" opacity={!active || dir === "desc" ? 1 : 0.3} />
+    </svg>
+  );
+}
+
 function getPipelineTab(lead: OwnerLead): { label: string; bg: string; color: string } {
   const s = lead.stage;
   // intake_completed_at moves to My Listing even if stage is still "imported"
@@ -957,6 +982,8 @@ export function OutreachTable({ leads, declinedLeads = [], deletedLeads = [], wa
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
   const [boardFilter, setBoardFilter] = useState<string>("all");
   const [sentDateFilter, setSentDateFilter] = useState<SentDateFilter>(null);
+  const [sortCol, setSortCol] = useState<SortCol | null>(null);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [search, setSearch] = useState("");
   const [sending, setSending] = useState<string | null>(null);
   const [waBlastQueue, setWaBlastQueue] = useState<WaBlastQueueItem[]>(initialWaBlastQueue);
@@ -987,7 +1014,16 @@ export function OutreachTable({ leads, declinedLeads = [], deletedLeads = [], wa
   const [page, setPage] = useState(1);
 
   useEffect(() => { setSelectedIds(new Set()); }, [filter, purposeFilter, propertyFilter, sentDateFilter, search]);
-  useEffect(() => { setPage(1); }, [filter, purposeFilter, propertyFilter, sentDateFilter, search]);
+  useEffect(() => { setPage(1); }, [filter, purposeFilter, propertyFilter, sentDateFilter, search, sortCol, sortDir]);
+
+  // Click a column header to sort by it; click the active column again to flip
+  // direction; a third click clears back to the default view (new/uncontacted
+  // leads pinned above contacted ones — see the `visible` sort below).
+  function toggleSort(col: SortCol) {
+    if (sortCol !== col) { setSortCol(col); setSortDir(SORT_DEFAULT_DIR[col]); return; }
+    if (sortDir === SORT_DEFAULT_DIR[col]) { setSortDir(d => d === "asc" ? "desc" : "asc"); return; }
+    setSortCol(null);
+  }
 
   // After a page change triggered by queue-click, scroll to and highlight the target row.
   // Depends on `page` (not derived currentPage) so it's safe to declare before currentPage is computed.
@@ -1124,6 +1160,13 @@ export function OutreachTable({ leads, declinedLeads = [], deletedLeads = [], wa
           return true;
         })
         .sort((a, b) => {
+          if (sortCol) {
+            const av = sortValue(a, sortCol);
+            const bv = sortValue(b, sortCol);
+            if (av < bv) return sortDir === "asc" ? -1 : 1;
+            if (av > bv) return sortDir === "asc" ? 1 : -1;
+            return 0;
+          }
           const ta = a.last_outreach_at ?? a.intake_sent_at ?? "";
           const tb = b.last_outreach_at ?? b.intake_sent_at ?? "";
           // Never-contacted leads (new adds, fresh imports) float above contacted
@@ -1610,15 +1653,27 @@ export function OutreachTable({ leads, declinedLeads = [], deletedLeads = [], wa
                     />
                   </div>
                 </th>
-                <th className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide" style={{ width: 130, color: "var(--kk-accent)" }}>Owner</th>
+                <th onClick={() => toggleSort("owner")} className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide cursor-pointer select-none" style={{ width: 130, color: "var(--kk-accent)" }}>
+                  <span className="inline-flex items-center gap-1">Owner<SortIcon active={sortCol === "owner"} dir={sortDir} /></span>
+                </th>
                 <th className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide" style={{ width: 118, color: "var(--kk-accent)" }}>Number</th>
                 <th className="hidden lg:table-cell px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style={{ width: 65, color: "var(--kk-accent)" }}>Unit</th>
-                <th className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide" style={{ width: 170, color: "var(--kk-accent)" }}>Property</th>
+                <th onClick={() => toggleSort("property")} className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide cursor-pointer select-none" style={{ width: 170, color: "var(--kk-accent)" }}>
+                  <span className="inline-flex items-center gap-1">Property<SortIcon active={sortCol === "property"} dir={sortDir} /></span>
+                </th>
                 <th className="hidden lg:table-cell px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style={{ width: 200, color: "var(--kk-accent)" }}>Remarks</th>
-                <th className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide" style={{ width: 120, color: "var(--kk-accent)" }}>Pipeline</th>
-                <th className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide" style={{ width: 95, color: "var(--kk-accent)" }}>Status</th>
-                <th className="hidden lg:table-cell px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap" style={{ width: 84, color: "var(--kk-accent)" }}>Added</th>
-                <th className="hidden lg:table-cell px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap" style={{ width: 84, color: "var(--kk-accent)" }}>Last sent</th>
+                <th onClick={() => toggleSort("pipeline")} className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide cursor-pointer select-none" style={{ width: 120, color: "var(--kk-accent)" }}>
+                  <span className="inline-flex items-center gap-1">Pipeline<SortIcon active={sortCol === "pipeline"} dir={sortDir} /></span>
+                </th>
+                <th onClick={() => toggleSort("status")} className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide cursor-pointer select-none" style={{ width: 95, color: "var(--kk-accent)" }}>
+                  <span className="inline-flex items-center gap-1">Status<SortIcon active={sortCol === "status"} dir={sortDir} /></span>
+                </th>
+                <th onClick={() => toggleSort("added")} className="hidden lg:table-cell px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap cursor-pointer select-none" style={{ width: 84, color: "var(--kk-accent)" }}>
+                  <span className="inline-flex items-center gap-1">Added<SortIcon active={sortCol === "added"} dir={sortDir} /></span>
+                </th>
+                <th onClick={() => toggleSort("last_sent")} className="hidden lg:table-cell px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap cursor-pointer select-none" style={{ width: 84, color: "var(--kk-accent)" }}>
+                  <span className="inline-flex items-center gap-1">Last sent<SortIcon active={sortCol === "last_sent"} dir={sortDir} /></span>
+                </th>
                 <th className="sticky right-0 lg:static py-2 lg:py-3" style={{ width: 112, background: "var(--kk-surface)", paddingLeft: 4, paddingRight: 4 }}></th>
               </tr>
             </thead>
