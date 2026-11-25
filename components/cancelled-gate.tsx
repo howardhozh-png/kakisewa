@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { ArrowRight, XCircle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 // Unlike TrialGate/BetaFrozenGate (which let the user peek at /home — softer
 // states, they haven't actually lost paying status), a cancelled subscriber
@@ -32,13 +32,6 @@ export function CancelledGate() {
         className="w-full max-w-md rounded-3xl px-8 py-10 text-center"
         style={{ background: "#fff", boxShadow: "0 32px 80px rgba(0,0,0,0.28)" }}
       >
-        <div
-          className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-5"
-          style={{ background: "rgba(220,38,38,0.10)" }}
-        >
-          <XCircle className="w-5 h-5" style={{ color: "#DC2626" }} />
-        </div>
-
         <h2 className="serif mb-2" style={{ fontSize: "1.6rem", lineHeight: 1.15, letterSpacing: "-0.022em", color: "var(--kk-ink)" }}>
           Your subscription has been cancelled.
         </h2>
@@ -52,14 +45,18 @@ export function CancelledGate() {
               key={plan.name}
               href="/subscription"
               className="block px-5 py-3.5 rounded-2xl text-left transition-opacity hover:opacity-80"
-              style={{
-                background: plan.featured ? "var(--kk-green-soft)" : "var(--kk-surface-2)",
-                border: plan.featured ? "1.5px solid rgba(52,199,89,0.35)" : "1px solid var(--kk-line)",
-              }}
+              style={{ background: "var(--kk-surface-2)", border: "1px solid var(--kk-line)" }}
             >
               <div className="flex items-center justify-between mb-0.5">
-                <p className="font-semibold text-sm" style={{ color: "var(--kk-ink)" }}>{plan.name}</p>
-                <p className="font-bold text-sm tabular-nums" style={{ color: plan.featured ? "#1F8B4C" : "var(--kk-ink)" }}>
+                <span className="flex items-center gap-2">
+                  <p className="font-semibold text-sm" style={{ color: "var(--kk-ink)" }}>{plan.name}</p>
+                  {plan.featured && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide" style={{ background: "#eab308", color: "#fff" }}>
+                      Most popular
+                    </span>
+                  )}
+                </span>
+                <p className="font-bold text-sm tabular-nums" style={{ color: "var(--kk-ink)" }}>
                   RM {plan.price}/mo
                 </p>
               </div>
@@ -73,7 +70,7 @@ export function CancelledGate() {
           className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold transition-opacity hover:opacity-85 w-full justify-center"
           style={{ background: "var(--kk-ink)", color: "#fff", fontSize: "var(--kk-body)" }}
         >
-          Resubscribe <ArrowRight className="w-4 h-4" />
+          Go to subscription page <ArrowRight className="w-4 h-4" />
         </a>
 
         <p className="mt-4" style={{ fontSize: "var(--kk-xs)", color: "var(--kk-ink-faint)" }}>
