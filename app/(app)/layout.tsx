@@ -15,7 +15,6 @@ import { CancelledGate } from "@/components/cancelled-gate";
 import { OnboardingGate } from "@/components/onboarding-gate";
 import { TrialDowngradeNotice } from "@/components/trial-downgrade-notice";
 import { SessionGuard } from "@/components/session-guard";
-import { FaqChatbot } from "@/components/faq-chatbot";
 import { Toaster } from "@/components/ui/sonner";
 import { FeedbackButton } from "@/components/feedback-button";
 import { getAgentProfile, recordLoginStreak, countPushSubscriptions, countLifecycleTenancies, getMostRecentTenancyId } from "@/lib/db";
@@ -146,7 +145,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {isTrialExpired && <TrialGate />}
       {isCancelled && <CancelledGate />}
       <FeedbackButton />
-      <FaqChatbot />
       <SessionGuard />
     </div>
   );
