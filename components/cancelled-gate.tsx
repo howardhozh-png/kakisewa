@@ -3,11 +3,14 @@
 import { usePathname } from "next/navigation";
 import { ArrowRight, XCircle } from "lucide-react";
 
-// Matches TrialGate / BetaFrozenGate — without this, the only way out of the
-// gate (a link to /subscription) is a dead end: status hasn't changed yet, so
-// this exact gate would render again on top of the real plan picker, and a
-// cancelled user could never actually resubscribe through the UI.
-const ALLOWED_PATHS = ["/home", "/subscription", "/faq", "/support"];
+// Unlike TrialGate/BetaFrozenGate (which let the user peek at /home — softer
+// states, they haven't actually lost paying status), a cancelled subscriber
+// was a paying customer who stopped — this is the strictest state, so /home
+// is blocked too. /subscription, /faq, /support, and /settings stay open so
+// there's still a way to actually resubscribe or get help — without that,
+// the only CTA (a link to /subscription) would be a dead end: status hasn't
+// changed yet, so the gate would render again on top of the real plan picker.
+const ALLOWED_PATHS = ["/subscription", "/faq", "/support"];
 
 const PLANS = [
   { name: "Silver",   price: 29,  desc: "Start building your pipeline and renewal tracking." },
