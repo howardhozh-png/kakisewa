@@ -1,6 +1,13 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { ArrowRight, XCircle } from "lucide-react";
+
+// Matches TrialGate / BetaFrozenGate — without this, the only way out of the
+// gate (a link to /subscription) is a dead end: status hasn't changed yet, so
+// this exact gate would render again on top of the real plan picker, and a
+// cancelled user could never actually resubscribe through the UI.
+const ALLOWED_PATHS = ["/home", "/subscription", "/faq", "/support"];
 
 const PLANS = [
   { name: "Silver",   price: 29,  desc: "Start building your pipeline and renewal tracking." },
@@ -10,6 +17,9 @@ const PLANS = [
 ];
 
 export function CancelledGate() {
+  const pathname = usePathname();
+  if (ALLOWED_PATHS.includes(pathname) || pathname.startsWith("/settings")) return null;
+
   return (
     <div
       className="fixed inset-0 flex items-center justify-center p-6"
@@ -35,9 +45,10 @@ export function CancelledGate() {
 
         <div className="flex flex-col gap-2 mb-6">
           {PLANS.map((plan) => (
-            <div
+            <a
               key={plan.name}
-              className="px-5 py-3.5 rounded-2xl text-left"
+              href="/subscription"
+              className="block px-5 py-3.5 rounded-2xl text-left transition-opacity hover:opacity-80"
               style={{
                 background: plan.featured ? "var(--kk-green-soft)" : "var(--kk-surface-2)",
                 border: plan.featured ? "1.5px solid rgba(52,199,89,0.35)" : "1px solid var(--kk-line)",
@@ -50,7 +61,7 @@ export function CancelledGate() {
                 </p>
               </div>
               <p style={{ fontSize: "var(--kk-xs)", color: "var(--kk-ink-mute)" }}>{plan.desc}</p>
-            </div>
+            </a>
           ))}
         </div>
 
