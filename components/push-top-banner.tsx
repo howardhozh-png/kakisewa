@@ -26,16 +26,21 @@ export function PushTopBanner({ hasPushEnabled }: Props) {
     // Push isn't available in the browser at all on this platform.
     if (typeof Notification === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
     if (Notification.permission === "denied") return;
+
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const isMobileDevice = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+    // Desktop browser tab is excluded entirely — push is a mobile-first
+    // feature here, and the prompt reads as intrusive/out of place on
+    // desktop. Only a real mobile device (in its own browser) or an
+    // installed PWA (any device) qualifies.
+    if (!isMobileDevice && !standalone) return;
     // iOS Safari only exposes Notification/Push once the site is added to
     // the home screen — that's an OS restriction, not a general web one.
-    // Desktop and Android support push directly in a normal browser tab.
+    // Android/mobile web support push directly in a normal browser tab.
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    if (isIos) {
-      const standalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        (navigator as Navigator & { standalone?: boolean }).standalone === true;
-      if (!standalone) return;
-    }
+    if (isIos && !standalone) return;
     setShow(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

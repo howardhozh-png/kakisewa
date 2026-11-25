@@ -27,19 +27,24 @@ export function PushNudge({ hasPushEnabled }: Props) {
     const isTest = new URLSearchParams(window.location.search).get("test_nudge") === "1";
 
     // Only show where push actually works (or when ?test_nudge=1 bypasses
-    // all checks). iOS Safari only exposes Notification/Push once the site
-    // is added to the home screen — an OS restriction, not a general web
-    // one — so desktop and Android can show this directly in a normal tab.
+    // all checks).
     if (!isTest) {
       if (typeof Notification === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
 
+      const standalone =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      const isMobileDevice = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+      // Desktop browser tab is excluded entirely — push is a mobile-first
+      // feature here, and this prompt reads as intrusive/out of place on
+      // desktop. Only a real mobile device (in its own browser) or an
+      // installed PWA (any device) qualifies.
+      if (!isMobileDevice && !standalone) return;
+      // iOS Safari only exposes Notification/Push once the site is added to
+      // the home screen — an OS restriction, not a general web one.
+      // Android/mobile web support push directly in a normal browser tab.
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-      if (isIos) {
-        const standalone =
-          window.matchMedia("(display-mode: standalone)").matches ||
-          (navigator as Navigator & { standalone?: boolean }).standalone === true;
-        if (!standalone) return;
-      }
+      if (isIos && !standalone) return;
 
       // Already subscribed
       if (hasPushEnabled) return;
