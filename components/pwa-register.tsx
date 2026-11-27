@@ -65,6 +65,11 @@ function PwaRegisterInner() {
       pathname.startsWith("/about");
     if (pathname.startsWith("/share") || pathname.startsWith("/sample-pack")) return;
     if (!isAuthOrMarketing) return; // PwaGate handles install prompts on app pages
+    // Mobile only — matches PwaGate's own check. Without this, Chrome still
+    // fires beforeinstallprompt on desktop (it's installable there too), so
+    // this install sheet showed up on desktop sign-in/sign-up with nothing
+    // gating it out.
+    if (window.matchMedia("(pointer: fine)").matches || window.innerWidth > 1024) return;
 
     const isIOS =
       /iPad|iPhone|iPod/.test(navigator.userAgent) &&
