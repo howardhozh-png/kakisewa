@@ -58,7 +58,16 @@ if [ ! -d node_modules ] || [ ! -d node_modules/ws ]; then
 fi
 
 echo ""
-KAKI_TOKEN="${at}" KAKI_REFRESH="${rt}" exec node blaster.mjs
+while true; do
+  KAKI_TOKEN="${at}" KAKI_REFRESH="${rt}" node blaster.mjs
+  code=$?
+  if [ $code -ne 2 ]; then
+    exit $code
+  fi
+  echo ""
+  echo "Relink requested — restarting for a fresh QR code..."
+  echo ""
+done
 `;
 }
 
@@ -116,7 +125,15 @@ if not exist node_modules\\ws (
 echo.
 set KAKI_TOKEN=${at}
 set KAKI_REFRESH=${rt}
+
+:runloop
 node blaster.mjs
+if %errorlevel% equ 2 (
+    echo.
+    echo Relink requested - restarting for a fresh QR code...
+    echo.
+    goto runloop
+)
 pause
 `;
 }
