@@ -99,10 +99,13 @@ function getProtectingList(lead: OwnerLead): string | null {
   return null;
 }
 
-type SortCol = "owner" | "property" | "pipeline" | "status" | "added" | "last_sent";
+type SortCol = "owner" | "property" | "pipeline" | "status" | "added" | "last_sent" | "remarks";
 const STATUS_RANK: Record<ContactStatus, number> = { unsent: 0, contacted: 1, listed: 2, rented: 3, declined: 4 };
 // Date columns default to newest-first (desc); text/categorical columns default A→Z (asc).
-const SORT_DEFAULT_DIR: Record<SortCol, "asc" | "desc"> = { owner: "asc", property: "asc", pipeline: "asc", status: "asc", added: "desc", last_sent: "desc" };
+const SORT_DEFAULT_DIR: Record<SortCol, "asc" | "desc"> = { owner: "asc", property: "asc", pipeline: "asc", status: "asc", added: "desc", last_sent: "desc", remarks: "asc" };
+// Sentinel so blank remarks sort after every real remark A→Z, and (since Z→A
+// just reverses the same order) before all of them once flipped to descending.
+const BLANK_REMARK_SENTINEL = "￿";
 
 function sortValue(lead: OwnerLead, col: SortCol): string | number {
   switch (col) {
@@ -112,6 +115,7 @@ function sortValue(lead: OwnerLead, col: SortCol): string | number {
     case "status":    return STATUS_RANK[getStatus(lead)];
     case "added":     return lead.created_at ?? "";
     case "last_sent": return lead.last_outreach_at ?? lead.intake_sent_at ?? "";
+    case "remarks":   return lead.notes ? lead.notes.toLowerCase() : BLANK_REMARK_SENTINEL;
   }
 }
 
@@ -1661,7 +1665,9 @@ export function OutreachTable({ leads, declinedLeads = [], deletedLeads = [], wa
                 <th onClick={() => toggleSort("property")} className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide cursor-pointer select-none" style={{ width: 170, color: "var(--kk-accent)" }}>
                   <span className="inline-flex items-center gap-1">Property<SortIcon active={sortCol === "property"} dir={sortDir} /></span>
                 </th>
-                <th className="hidden lg:table-cell px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wide" style={{ width: 200, color: "var(--kk-accent)" }}>Remarks</th>
+                <th onClick={() => toggleSort("remarks")} className="hidden lg:table-cell px-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wide cursor-pointer select-none" style={{ width: 200, color: "var(--kk-accent)" }}>
+                  <span className="inline-flex items-center gap-1">Remarks<SortIcon active={sortCol === "remarks"} dir={sortDir} /></span>
+                </th>
                 <th onClick={() => toggleSort("pipeline")} className="px-2 py-2 lg:py-3 text-left text-[10px] lg:text-[11px] font-semibold uppercase tracking-wide cursor-pointer select-none" style={{ width: 120, color: "var(--kk-accent)" }}>
                   <span className="inline-flex items-center gap-1">Pipeline<SortIcon active={sortCol === "pipeline"} dir={sortDir} /></span>
                 </th>
