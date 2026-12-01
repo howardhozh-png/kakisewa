@@ -293,6 +293,25 @@ let sock = null;
 let isConnected = false;
 let reconnectTimer = null;
 let plannedDisconnect = false; // set before sock.end() so close handler doesn't auto-reconnect
+let consecutiveFailures = 0; // closes in a row with no successful "open" in between
+const MAX_CONSECUTIVE_FAILURES = 3; // beyond this, the saved session is treated as broken
+
+async function forceFreshRelink(reason) {
+  console.log(`\n${reason} — clearing saved session so next run shows a fresh QR.\n`);
+  try {
+    const { readdir, unlink } = await import("fs/promises");
+    const files = await readdir(AUTH_FOLDER);
+    await Promise.all(files.map(f => unlink(join(AUTH_FOLDER, f))));
+    console.log("  Session cleared — restarting for QR scan...\n");
+  } catch { /* ignore */ }
+  try {
+    await db.from("wa_sessions").upsert(
+      { user_id: USER_ID, qr_data_url: null, is_authenticated: false, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" }
+    );
+  } catch { /* ignore */ }
+  process.exit(2); // exit code 2 = relink requested; shell wrapper restarts automatically
+}
 
 async function safeConnect(delayMs = 5_000) {
   reconnectTimer = setTimeout(async () => {
@@ -342,6 +361,7 @@ async function connect() {
 
     if (connection === "open") {
       isConnected = true;
+      consecutiveFailures = 0;
       console.log(`\n✓ WhatsApp connected  [user: ${USER_ID.slice(0, 8)}...]\n`);
       // Tell WA this linked device is offline so incoming reply notifications
       // route to the phone, not the blaster session
@@ -368,31 +388,27 @@ async function connect() {
       isConnected = false;
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
-        console.log("\nLogged out — clearing saved session so next run shows a fresh QR.\n");
-        // Delete stale auth files so next run generates a new QR instead of
-        // trying to restore an invalid session
-        try {
-          const { readdir, unlink } = await import("fs/promises");
-          const files = await readdir(AUTH_FOLDER);
-          await Promise.all(files.map(f => unlink(join(AUTH_FOLDER, f))));
-          console.log("  Session cleared — restarting for QR scan...\n");
-        } catch { /* ignore */ }
-        try {
-          await db.from("wa_sessions").upsert(
-            { user_id: USER_ID, qr_data_url: null, is_authenticated: false, updated_at: new Date().toISOString() },
-            { onConflict: "user_id" }
-          );
-        } catch { /* ignore */ }
-        process.exit(2); // exit code 2 = relink requested; shell wrapper restarts automatically
+        await forceFreshRelink("Logged out");
+        return;
       }
       if (plannedDisconnect) {
         plannedDisconnect = false;
+        consecutiveFailures = 0;
         console.log("  Disconnected after sends — will reconnect at next poll.\n");
         // Do NOT reconnect now; the next poll timer will call connect()
-      } else {
-        console.log("  Connection dropped — reconnecting in 5s...");
-        safeConnect(5_000);
+        return;
       }
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+        // The saved session is resuming into an immediate close every time
+        // (e.g. invalidated on the phone, corrupted auth files) without ever
+        // hitting DisconnectReason.loggedOut — left alone this retries forever
+        // and never shows a fresh QR. Treat repeated failures as unrecoverable.
+        await forceFreshRelink(`Connection failed ${consecutiveFailures} times in a row (code ${code})`);
+        return;
+      }
+      console.log(`  Connection dropped (code ${code}) — reconnecting in 5s... [attempt ${consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}]`);
+      safeConnect(5_000);
     }
   });
 }
